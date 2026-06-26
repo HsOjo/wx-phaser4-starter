@@ -685,11 +685,15 @@ if (miniGameWindow) {
     language: systemInfo.language,
     maxTouchPoints: 1
   });
-  safeDefineProperty(
-    miniGameWindow,
-    'location',
-    miniGameWindow.location || { href: '' }
-  );
+  // Only polyfill `location` when the runtime exposes none (real device). In the
+  // DevTools simulator `window.location` is the native Chromium Location; using
+  // defineProperty to replace it with a plain object breaks the open-data
+  // subcontext (WAGameSubContext) init, surfacing a harmless one-time
+  // `Cannot read property '__name__' of undefined` from WAGame.js. Leave the
+  // native location untouched there.
+  if (!miniGameWindow.location) {
+    safeDefineProperty(miniGameWindow, 'location', { href: '' });
+  }
   safeDefineProperty(miniGameWindow, 'innerWidth', systemInfo.windowWidth);
   safeDefineProperty(miniGameWindow, 'innerHeight', systemInfo.windowHeight);
   safeDefineProperty(

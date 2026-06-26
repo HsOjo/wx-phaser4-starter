@@ -97,19 +97,29 @@ function patchTouchMove(game: Phaser.Game): void {
   };
 }
 
-// In the WeChat DevTools simulator, Phaser's internal requestAnimationFrame loop
-// runs for the first frame and is then never re-scheduled, freezing the game
-// after one frame (nothing animates, particles never render). Drive Phaser's
-// TimeStep from our own rAF instead. We grab requestAnimationFrame from
-// globalThis/window: in the simulator (a Chromium environment) it fires and
-// drives the loop; on a real device that handle is a dead reference whose
-// callback never runs, so this is a harmless no-op there — and the real device's
-// native Phaser loop runs fine on its own. The browser build never calls this.
+// In the WeChat runtime, Phaser's internal requestAnimationFrame loop runs for
+// the first frame and is then never re-scheduled, freezing the game after one
+// frame (nothing animates, timers never advance). Drive Phaser's TimeStep from
+// our own rAF instead.
+//
+// Source of the rAF matters: in the bundle realm, `globalThis`/`window`
+// requestAnimationFrame is a dead reference whose callback never runs (observed
+// in DevTools simulator lib 3.15.2 — the game froze right after BootScene). The
+// canonical WeChat frame driver is `wx.requestAnimationFrame`, which fires in
+// both the simulator and on-device, so prefer it and fall back to the realm rAF
+// only if wx doesn't expose one. The browser build never calls this.
 function driveGameLoop(game: Phaser.Game): void {
-  const raf: ((cb: (t: number) => void) => void) | undefined =
+  const wxRaf =
+    typeof wx !== 'undefined' && typeof wx.requestAnimationFrame === 'function'
+      ? (cb: (t: number) => void): void => {
+          wx.requestAnimationFrame(cb);
+        }
+      : undefined;
+  const realmRaf: ((cb: (t: number) => void) => void) | undefined =
     (globalThis as any).requestAnimationFrame ||
     ((globalThis as any).window &&
       (globalThis as any).window.requestAnimationFrame);
+  const raf = wxRaf || realmRaf;
   if (typeof raf !== 'function') return;
 
   const drive = (time: number): void => {
@@ -117,7 +127,14 @@ function driveGameLoop(game: Phaser.Game): void {
     if (game.isBooted && loop && loop.running) {
       // Disable Phaser's own (stalled) rAF so it can never double-step.
       loop.raf.isRunning = false;
-      loop.step(time);
+      // Guard the step: a single throwing frame (e.g. a transient draw error in
+      // the WeChat canvas) must not skip the raf(drive) re-registration below,
+      // which would permanently freeze this self-driven loop.
+      try {
+        loop.step(time);
+      } catch {
+        // swallow — keep the loop alive for the next frame
+      }
     }
     raf(drive);
   };
