@@ -29,7 +29,7 @@
   "compileType": "game",
   "libVersion": "latest",
   "appid": "",
-  "projectname": "quickstart",
+  "projectname": "wx-phaser4-starter",
   "condition": {
     "search": {
       "current": -1,
