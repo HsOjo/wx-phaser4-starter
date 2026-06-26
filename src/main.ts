@@ -1,9 +1,7 @@
 import Phaser from 'phaser';
-import { HelloScene } from './scenes/HelloScene';
-
-function isWechatMiniGame(): boolean {
-  return typeof wx !== 'undefined' && typeof wx.createCanvas === 'function';
-}
+import { BootScene } from './scenes/BootScene';
+import { GameScene } from './scenes/GameScene';
+import { isWechatMiniGame } from './util/platform';
 
 function getCanvas(): HTMLCanvasElement {
   if (isWechatMiniGame()) {
@@ -73,7 +71,12 @@ const config: Phaser.Types.Core.GameConfig = {
   // activePointers sets how many concurrent touches are tracked (default 1).
   input: { touch: true, activePointers: 10 },
   scale: { mode: Phaser.Scale.NONE },
-  scene: [HelloScene]
+  // Route all audio through HTML5 Audio so the WeChat adapter's AudioPolyfill
+  // handles it uniformly across browser / simulator / device.
+  audio: { disableWebAudio: true },
+  // Arcade physics is used only for overlap-based collision (no gravity).
+  physics: { default: 'arcade', arcade: { debug: false } },
+  scene: [BootScene, GameScene],
 };
 
 new Phaser.Game(config);

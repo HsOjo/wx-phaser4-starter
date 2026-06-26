@@ -32,8 +32,12 @@ declare global {
     src: string;
     loop: boolean;
     volume: number;
+    autoplay: boolean;
     play(): void;
     pause(): void;
+    stop(): void;
+    seek(position: number): void;
+    destroy(): void;
     onEnded(callback: () => void): void;
     onCanplay(callback: () => void): void;
     onError(callback: (err: any) => void): void;
@@ -55,6 +59,7 @@ declare global {
     createInnerAudioContext(): WxMiniGameInnerAudioContext;
     requestAnimationFrame(callback: FrameRequestCallback): number;
     cancelAnimationFrame(handle: number): void;
+    vibrateShort?(options: { type?: 'heavy' | 'medium' | 'light' }): void;
   }
 
   const wx: WxApi;
